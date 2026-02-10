@@ -1,12 +1,18 @@
 package com.arpit.bajajfinservapitest.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class LogicService {
+
+    @Autowired
+    private RestTemplate restTemplate;
 
     public Object process(String key, Object value) {
 
@@ -15,7 +21,12 @@ public class LogicService {
             case "prime" -> primes((List<Integer>) value);
             case "lcm" -> lcm((List<Integer>) value);
             case "hcf" -> hcf((List<Integer>) value);
-            case "AI" -> aiResponse((String) value);
+            case "AI" -> {
+                if (!(value instanceof String) || ((String) value).isBlank()) {
+                    throw new IllegalArgumentException("AI question must be a non-empty string");
+                }
+                yield aiResponse((String) value);
+            }
             default -> throw new IllegalArgumentException("Invalid key");
         };
     }
@@ -64,8 +75,51 @@ public class LogicService {
         return a * (b / gcd(a, b));
     }
 
-    // Placeholder for now
     private String aiResponse(String question) {
-        return "Mumbai"; // replace in next step
+
+        String apiKey = System.getenv("GEMINI_API_KEY");
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException("AI API key not configured");
+        }
+
+        String url =
+            "https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key="
+            + apiKey;
+
+        Map<String, Object> body = Map.of(
+            "contents", List.of(
+                Map.of(
+                    "parts", List.of(
+                        Map.of("text", "Answer with ONLY ONE WORD and nothing else.\nQuestion: " + question)
+                    )
+                )
+            )
+        );
+
+        Map<?, ?> response = restTemplate.postForObject(url, body, Map.class);
+
+        return extractSingleWord(response);
+    }
+
+    private String extractSingleWord(Map<?, ?> response) {
+
+        try {
+            List<?> candidates = (List<?>) response.get("candidates");
+            Map<?, ?> content = (Map<?, ?>) candidates.get(0);
+            Map<?, ?> contentData = (Map<?, ?>) content.get("content");
+            List<?> parts = (List<?>) contentData.get("parts");
+            Map<?, ?> textPart = (Map<?, ?>) parts.get(0);
+
+            String text = textPart.get("text").toString();
+
+            // Convert to ONE clean word
+            return text
+                    .trim()
+                    .split("\\s+")[0]
+                    .replaceAll("[^a-zA-Z]", "");
+
+        } catch (Exception e) {
+            throw new IllegalArgumentException("AI response could not be processed");
+        }
     }
 }

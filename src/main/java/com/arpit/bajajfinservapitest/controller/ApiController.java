@@ -24,8 +24,7 @@ public class ApiController {
     public ResponseEntity<?> health() {
         return ResponseEntity.ok(Map.of(
                 "is_success", true,
-                "official_email", officialEmail
-        ));
+                "official_email", officialEmail));
     }
 
     @PostMapping("/bfhl")
@@ -44,23 +43,22 @@ public class ApiController {
             return ResponseEntity.ok(Map.of(
                     "is_success", true,
                     "official_email", officialEmail,
-                    "data", result
-            ));
+                    "data", result));
 
         } catch (IllegalArgumentException e) {
             return badRequest(e.getMessage());
         } catch (Exception e) {
+            // Log the actual error for debugging
+            e.printStackTrace();
             return ResponseEntity.status(500).body(Map.of(
                     "is_success", false,
-                    "error", "Internal Server Error"
-            ));
+                    "error", "Internal Server Error: " + e.getMessage()));
         }
     }
 
     private ResponseEntity<?> badRequest(String msg) {
         return ResponseEntity.badRequest().body(Map.of(
                 "is_success", false,
-                "error", msg
-        ));
+                "error", msg));
     }
 }
